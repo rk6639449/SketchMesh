@@ -19,6 +19,12 @@ import socket
 import renderScene
     from "./renderer/renderScene";
 
+import throttle
+    from "lodash/throttle";
+
+import * as Y
+    from "yjs";
+
 const InfiniteCanvas = forwardRef(({ activeTool, roomId, }, ref) => {
     const whiteboardRef =
         useRef(null);
@@ -117,6 +123,19 @@ const InfiniteCanvas = forwardRef(({ activeTool, roomId, }, ref) => {
     const [scene,
         setScene] =
         useState([]);
+
+    const ydocRef =
+        useRef(
+            new Y.Doc()
+        );
+
+    const ySceneRef =
+        useRef(
+
+            ydocRef.current.getArray(
+                "scene"
+            )
+        );
 
     const [isDrawing,
         setIsDrawing] =
@@ -230,124 +249,9 @@ const InfiniteCanvas = forwardRef(({ activeTool, roomId, }, ref) => {
         const handleRemoteAction =
             (action) => {
 
-                const ctx =
-                    contextRef.current;
-
-                if (!ctx)
-                    return;
-
-                switch (action.type) {
-
-                    case "pen":
-                    case "eraser": {
-
-                        const line =
-                            action.data;
-
-                        ctx.beginPath();
-
-                        // ERASER MODE
-                        if (
-                            action.type === "eraser"
-                        ) {
-
-                            ctx.globalCompositeOperation =
-                                "destination-out";
-
-                        } else {
-
-                            ctx.globalCompositeOperation =
-                                "source-over";
-
-                            ctx.strokeStyle =
-                                line.color;
-                        }
-
-                        ctx.lineWidth =
-                            line.size;
-
-                        ctx.lineCap =
-                            "round";
-
-                        ctx.lineJoin =
-                            "round";
-
-                        ctx.moveTo(
-                            line.x1,
-                            line.y1
-                        );
-
-                        ctx.lineTo(
-                            line.x2,
-                            line.y2
-                        );
-
-                        ctx.stroke();
-
-                        ctx.closePath();
-
-                        // RESET MODE
-                        ctx.globalCompositeOperation =
-                            "source-over";
-
-                        break;
-                    }
-
-                    case "rectangle": {
-
-                        const rect =
-                            action.data;
-
-                        ctx.beginPath();
-
-                        ctx.strokeStyle =
-                            "black";
-
-                        ctx.lineWidth =
-                            3;
-
-                        ctx.rect(
-                            rect.x,
-                            rect.y,
-                            rect.width,
-                            rect.height
-                        );
-
-                        ctx.stroke();
-
-                        ctx.closePath();
-
-                        break;
-                    }
-
-                    case "circle": {
-
-                        const circle =
-                            action.data;
-
-                        ctx.beginPath();
-
-                        ctx.strokeStyle =
-                            "black";
-
-                        ctx.lineWidth =
-                            3;
-
-                        ctx.arc(
-                            circle.x,
-                            circle.y,
-                            circle.radius,
-                            0,
-                            Math.PI * 2
-                        );
-
-                        ctx.stroke();
-
-                        ctx.closePath();
-
-                        break;
-                    }
-                }
+                ySceneRef.current.push([
+                    action
+                ]);
             };
 
         socket.on(
@@ -367,23 +271,58 @@ const InfiniteCanvas = forwardRef(({ activeTool, roomId, }, ref) => {
 
     useEffect(() => {
 
+        const yScene =
+            ySceneRef.current;
+
+        const observer =
+            () => {
+
+                setScene(
+                    yScene.toArray()
+                );
+            };
+
+        yScene.observe(
+            observer
+        );
+
+        return () => {
+
+            yScene.unobserve(
+                observer
+            );
+        };
+
+    }, []);
+
+    useEffect(() => {
+
         if (!contextRef.current)
             return;
 
         renderScene(
             contextRef.current,
             scene
-
         );
 
-    }, [scene])
+    }, [scene]);
 
     useEffect(() => {
 
         const handleLoadScene =
             (sceneData) => {
 
-                setScene(
+                const yScene =
+                    ySceneRef.current;
+
+                // CLEAR OLD DATA
+                yScene.delete(
+                    0,
+                    yScene.length
+                );
+
+                // LOAD NEW DATA
+                yScene.push(
                     sceneData
                 );
             };
@@ -466,6 +405,12 @@ const InfiniteCanvas = forwardRef(({ activeTool, roomId, }, ref) => {
                         currentPoint.current.y
                     );
 
+                // LOCAL YJS UPDATE
+                ySceneRef.current.push([
+                    shape
+                ]);
+
+                // SOCKET SYNC
                 socket.emit(
                     "draw-action",
                     {
@@ -478,12 +423,32 @@ const InfiniteCanvas = forwardRef(({ activeTool, roomId, }, ref) => {
             setIsDrawing(false);
         };
 
+
+    const throttledEmit =
+        useRef(
+
+            throttle(
+                (
+                    payload
+                ) => {
+
+                    socket.emit(
+                        "draw-action",
+                        payload
+                    );
+
+                },
+
+                16
+            )
+        ).current;
+
     const draw =
         ({ nativeEvent }) => {
 
-            // =====================
+
             // PAN MODE
-            // =====================
+
             if (isPanning) {
 
                 const dx =
@@ -517,9 +482,8 @@ const InfiniteCanvas = forwardRef(({ activeTool, roomId, }, ref) => {
                 return;
             }
 
-            // =====================
+
             // DRAW MODE
-            // =====================
             if (!isDrawing)
                 return;
 
@@ -539,45 +503,52 @@ const InfiniteCanvas = forwardRef(({ activeTool, roomId, }, ref) => {
                 y: offsetY,
             };
 
+
             // PEN + ERASER SYNC
             if (
                 activeTool === "pen" ||
                 activeTool === "eraser"
             ) {
 
-                socket.emit(
-                    "draw-action",
-                    {
-                        roomId,
+                const action = {
 
-                        action: {
+                    type: activeTool,
 
-                            type: activeTool,
+                    data: {
 
-                            data: {
+                        x1:
+                            lastPoint.current.x,
 
-                                x1:
-                                    lastPoint.current.x,
+                        y1:
+                            lastPoint.current.y,
 
-                                y1:
-                                    lastPoint.current.y,
+                        x2:
+                            offsetX,
 
-                                x2:
-                                    offsetX,
+                        y2:
+                            offsetY,
 
-                                y2:
-                                    offsetY,
+                        color: "black",
 
-                                color: "black",
+                        size:
+                            activeTool === "eraser"
+                                ? 20
+                                : 3,
+                    },
+                };
 
-                                size:
-                                    activeTool === "eraser"
-                                        ? 20
-                                        : 3,
-                            },
-                        },
-                    }
-                );
+                // LOCAL YJS UPDATE
+                ySceneRef.current.push([
+                    action
+                ]);
+
+                // SOCKET SYNC
+                throttledEmit({
+
+                    roomId,
+
+                    action,
+                });
             }
 
             lastPoint.current = {

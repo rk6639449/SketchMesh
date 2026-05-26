@@ -1,5 +1,10 @@
 const rooms = {};
-
+const ownerTimers = {};
+const {
+    getYDoc,
+} = require(
+    "../yjs/yjsStore"
+);
 const disconnectTimers = {};
 
 const socketHandler = (io) => {
@@ -13,9 +18,9 @@ const socketHandler = (io) => {
                 socket.id
             );
 
-            // =========================
+
             // JOIN ROOM
-            // =========================
+
             socket.on(
                 "join-room",
                 ({
@@ -46,12 +51,18 @@ const socketHandler = (io) => {
 
                             locked:
                                 false,
-                            scene: [],
+                            yDoc:
+                                getYDoc(roomId),
                         };
                     }
 
                     const room =
                         rooms[roomId];
+
+                    const yScene =
+                        room.yDoc.getArray(
+                            "scene"
+                        );
 
                     // ROOM LOCKED
                     if (room.locked) {
@@ -100,6 +111,26 @@ const socketHandler = (io) => {
                             ];
                         }
 
+                        // OWNER RECONNECTED
+                        if (
+                            String(room.ownerId) ===
+                            String(userId)
+                        ) {
+
+                            io.to(roomId).emit(
+                                "owner-changed",
+                                {
+                                    ownerId:
+                                        userId,
+                                }
+                            );
+
+                            console.log(
+                                "Owner restored"
+                            );
+                        }
+
+
                     } else {
 
                         // ROOM FULL
@@ -139,7 +170,7 @@ const socketHandler = (io) => {
                     // SEND EXISTING SCENE
                     socket.emit(
                         "load-scene",
-                        room.scene || []
+                        yScene.toArray()
                     );
 
                     // SEND ROOM STATE
@@ -187,9 +218,9 @@ const socketHandler = (io) => {
                 }
             );
 
-            // =========================
+
             // TOGGLE ROOM LOCK
-            // =========================
+
             socket.on(
                 "toggle-room-lock",
                 ({
@@ -234,9 +265,9 @@ const socketHandler = (io) => {
             );
 
 
-            // =========================
+
             // KICK USER
-            // =========================
+
             socket.on(
                 "kick-user",
                 ({
@@ -313,45 +344,43 @@ const socketHandler = (io) => {
                     );
                 }
             );
-            // =========================
-            // DRAW action
-            // =========================
-            // =========================
+
             // DRAW ACTION
-            // =========================
-            // =========================
-            // DRAW ACTION
-            // =========================
-            socket.on(
-                "draw-action",
-                (data) => {
 
-                    const {
-                        roomId,
-                        action,
-                    } = data;
+           socket.on(
+    "draw-action",
+    (data) => {
 
-                    const room =
-                        rooms[roomId];
+        const {
+            roomId,
+            action,
+        } = data;
 
-                    if (!room)
-                        return;
+        const room =
+            rooms[roomId];
 
-                    // SAVE ACTION
-                    room.scene.push(
-                        action
-                    );
+        if (!room)
+            return;
 
-                    // BROADCAST
-                    socket.to(roomId).emit(
-                        "draw-action",
-                        action
-                    );
-                }
+        const yScene =
+            room.yDoc.getArray(
+                "scene"
             );
-            // =========================
+
+        // SAVE ACTION
+        yScene.push([
+            action
+        ]);
+
+        // BROADCAST
+        socket.to(roomId).emit(
+            "draw-action",
+            action
+        );
+    }
+);
             // LEAVE ROOM
-            // =========================
+
             socket.on(
                 "leave-room",
                 ({
@@ -437,9 +466,8 @@ const socketHandler = (io) => {
                 }
             );
 
-            // =========================
             // DISCONNECT
-            // =========================
+
             socket.on(
                 "disconnect",
                 () => {
@@ -487,6 +515,7 @@ const socketHandler = (io) => {
                                 );
 
                             // OWNER TRANSFER
+                            // OWNER LEFT
                             if (
                                 String(
                                     room.ownerId
@@ -496,17 +525,32 @@ const socketHandler = (io) => {
                                 )
                             ) {
 
+                                console.log(
+                                    "Owner removed after timeout"
+                                );
+
+                                // TRANSFER OWNERSHIP
                                 if (
                                     room.users.length > 0
                                 ) {
 
+                                    const newOwner =
+                                        room.users[0];
+
                                     room.ownerId =
-                                        room.users[0]
-                                            .userId;
+                                        newOwner.userId;
 
                                     console.log(
                                         "NEW OWNER:",
                                         room.ownerId
+                                    );
+
+                                    io.to(roomId).emit(
+                                        "owner-changed",
+                                        {
+                                            ownerId:
+                                                newOwner.userId,
+                                        }
                                     );
 
                                 } else {

@@ -1,7 +1,4 @@
-/**
- * Techie Picasso — Dashboard.jsx
- * Stack: React + Tailwind CSS + Framer Motion + Lucide React + React Router DOM
- */
+
 
 import { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
@@ -16,7 +13,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 
-// ─── Helpers ──────────────────────────────────────────────────────────────────
+// ─── Helpers ─────
 const genRoomId = () =>
   Math.random().toString(36).substring(2, 8).toUpperCase();
 
@@ -29,7 +26,7 @@ const timeAgo = (ms) => {
   return `${Math.floor(h / 24)}d ago`;
 };
 
-// ─── Static Data ──────────────────────────────────────────────────────────────
+// ─── Static Data ────
 const RECENT_ROOMS = [
   { id: "K9X2MF", name: "Product Roadmap", participants: 5, lastActive: Date.now() - 180000,  color: "#a78bfa" },
   { id: "BQ7YZR", name: "UI Sprint Board",  participants: 3, lastActive: Date.now() - 3600000, color: "#f59e0b" },
@@ -60,7 +57,7 @@ const NAV_ITEMS = [
   { id: "settings",   label: "Settings",   icon: Settings        },
 ];
 
-// ─── Animation Variants ───────────────────────────────────────────────────────
+// ─── Animation Variants ────
 const fadeUp = {
   hidden: { opacity: 0, y: 24 },
   show:   { opacity: 1, y: 0, transition: { duration: 0.5, ease: [0.22, 1, 0.36, 1] } },
@@ -76,7 +73,7 @@ const cardHover = {
   hover: { y: -4, boxShadow: "0 16px 48px rgba(0,0,0,0.5)", transition: { duration: 0.25, ease: "easeOut" } },
 };
 
-// ─── Shared UI ────────────────────────────────────────────────────────────────
+// ─── Shared UI ────
 function Glass({ children, className = "", style = {} }) {
   return (
     <div
@@ -180,7 +177,7 @@ function Sidebar({ active, setActive, collapsed, setCollapsed }) {
   );
 }
 
-// ─── Navbar ───────────────────────────────────────────────────────────────────
+// ─── Navbar ────
 function Navbar({ user, onLogout, onMobileMenu }) {
   const [notifOpen, setNotifOpen] = useState(false);
 
@@ -282,7 +279,7 @@ function Navbar({ user, onLogout, onMobileMenu }) {
   );
 }
 
-// ─── Hero ─────────────────────────────────────────────────────────────────────
+// ─── Hero ───
 function Hero({ onCreateRoom, onJoinScroll }) {
   return (
     <motion.section

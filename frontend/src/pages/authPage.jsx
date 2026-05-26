@@ -158,9 +158,9 @@ export default function LoginPage() {
 
         // save login in context
         login({
-  token: res.data.token,
-  user: res.data.user,
-});
+          token: res.data.token,
+          user: res.data.user,
+        });
 
         alert(
           tab === "login"
@@ -168,7 +168,7 @@ export default function LoginPage() {
             : "Account Created"
         );
 
-       navigate("/dashboard");
+        navigate("/dashboard");
       } catch (error) {
         console.error(error);
 
