@@ -1,6 +1,6 @@
-#  Techie Picasso
+#  SketchMesh
 
-Techie Picasso is a realtime collaborative infinite whiteboard platform where multiple users can draw together inside shared rooms.
+SketchMesh is a realtime collaborative infinite whiteboard platform where multiple users can draw together inside shared rooms.
 
 The platform supports realtime collaborative drawing, room ownership, moderation controls, infinite canvas interactions, and CRDT-backed synchronization using Yjs.
 
